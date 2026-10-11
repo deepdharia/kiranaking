@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import * as G from '../dist/logic.mjs';
+const old={version:1,cash:117,earned:72,served:6,unlocked:2,stock:[5,7,0,0,0,0],upgrades:{speed:true,capacity:false,cashier:false,stocker:false},playTime:89,tutorial:3,sound:true};
+const s=G.normalizeState(old);for(const key of ['cash','earned','served','unlocked','playTime','sound'])assert.equal(s[key],old[key]);assert.deepEqual(s.stock,old.stock);assert.equal(s.autoReinvest,false);assert.deepEqual(s.quality,[0,0,0,0,0,0]);
+assert.ok(G.claimMission(s)>0);assert.equal(G.claimMission(s),0,'Reward cannot be claimed twice');
+assert.equal(G.setAutoReinvest(s,true),false,'Manager requires staff');
+s.cash=5000;G.buyUpgrade(s,'cashier');G.buyUpgrade(s,'stocker');assert.equal(G.setAutoReinvest(s,true),true);
+const start=s.cash;const purchase=G.autoProgress(s).purchase;assert.equal(purchase.type,'product');assert.ok(s.cash<start);assert.equal(s.unlocked,3);
+G.setAutoReinvest(s,false);const unchanged=JSON.stringify(s);G.autoProgress(s);assert.equal(JSON.stringify(s),unchanged,'Turning off stops investment');
+s.cash=1e9;const base=G.salePrice(s,0);for(let i=0;i<25;i++)assert.ok(G.buyQuality(s,0));assert.ok(G.salePrice(s,0)>base);assert.equal(G.buyQuality(s,0),false);assert.equal(G.qualityCost(s,0),null);assert.ok(s.cash>=0);
+s.playTime=540;assert.equal(G.dayInfo(s).festival,true);assert.equal(G.salePrice(s,0),Math.round(G.baseSalePrice(s,0)*1.25));s.playTime=720;assert.equal(G.dayInfo(s).festival,false);
+const restored=G.normalizeState(JSON.parse(JSON.stringify(s)));assert.deepEqual(restored,s);
+const count=s.restocked;G.restoreReservedStock(s,[{product:0,qty:2,paid:false}]);assert.equal(s.restocked,count,'Reload cannot farm refill missions');
+for(let i=0;i<12;i++){const m=G.currentMission(s);s[m.kind]+=m.target;assert.ok(G.claimMission(s)>0);}assert.ok(s.mission.index>=12);
+console.log('PASS: v1 migration, recurring missions, no duplicate rewards, opt-in manager, auto purchase, stop switch, quality cap/value, festival cycle, save reload.');
